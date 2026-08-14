@@ -1,126 +1,200 @@
+<div align="center">
+
 # ⚡ Household Energy Consumption Forecast
 
-A time-series forecasting project that predicts next-day household electricity
-consumption using real-world data, with a Random Forest model benchmarked
-against a naive persistence baseline.
+### Predicting tomorrow's electricity usage from real household data
 
-**[View the interactive demo](web/demo.html)** — open it directly in your browser.
+[![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-Random%20Forest-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](#-license)
+[![Dataset](https://img.shields.io/badge/Dataset-UCI%20ML%20Repo-4B8BBE?style=for-the-badge)](https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption)
 
----
+**[🚀 Live Interactive Demo](web/demo.html)** · **[📊 Results](#-models-compared)** · **[⚙️ Quick Start](#-running-it-yourself)**
+
+</div>
+
+<br>
+
+> A time-series forecasting project that predicts **next-day household electricity consumption**
+> using real-world smart-meter data — a Random Forest model rigorously benchmarked against a
+> naive persistence baseline, with zero data leakage.
+
+<br>
+
+## 📚 Table of Contents
+
+- [📊 Dataset](#-dataset)
+- [🎯 Problem](#-problem)
+- [🧠 Methodology](#-methodology)
+- [🏆 Models Compared](#-models-compared)
+- [📁 Project Structure](#-project-structure)
+- [🚀 Running It Yourself](#-running-it-yourself)
+- [🔭 Possible Extensions](#-possible-extensions)
+- [📄 License](#-license)
+
+<br>
 
 ## 📊 Dataset
 
-**Source:** [UCI Machine Learning Repository — Individual Household Electric Power
-Consumption Data Set](https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption)
+<table>
+<tr>
+<td width="70%">
 
-- Real measurements from a single household in Sceaux, France (7km from Paris)
-- Original resolution: 1-minute intervals, December 2006 – November 2010 (~4 years)
-- This project uses a **daily-aggregated** version (1,442 days) for a clean,
-  interpretable forecasting task
-- Citation: Georges Hebrail & Alice Berard, EDF R&D, France — donated to UCI ML Repository
+**Source:** [UCI ML Repository — Individual Household Electric Power Consumption](https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption)
 
-The raw daily CSV is included in `data/raw_daily_power_consumption.csv`. A
-sample of the original minute-level data is also included in
-`data/raw_minute_level_sample.csv` for reference.
+- 🏠 Real measurements from a single household in **Sceaux, France** (7km from Paris)
+- ⏱️ Original resolution: 1-minute intervals, **Dec 2006 – Nov 2010** (~4 years)
+- 📅 This project uses a **daily-aggregated** version (**1,442 days**) for a clean, interpretable forecasting task
+- 📝 Citation: Georges Hebrail & Alice Berard, EDF R&D, France — donated to UCI ML Repository
+
+</td>
+<td width="30%">
+
+```
+📦 data/
+ ├─ raw_daily_power_
+ │  consumption.csv
+ └─ raw_minute_level_
+    sample.csv
+```
+
+</td>
+</tr>
+</table>
+
+<br>
 
 ## 🎯 Problem
 
-Forecast tomorrow's total household active power consumption (in watt-hours)
-based on historical consumption patterns. This is a real-world time-series
-regression problem with practical applications in smart-grid load balancing,
-energy budgeting, and demand forecasting.
+> Forecast **tomorrow's total household active power consumption** (in watt-hours)
+> based on historical consumption patterns.
+
+A real-world time-series regression problem with practical applications in:
+
+| 🔌 Smart-grid load balancing | 💰 Energy budgeting | 📈 Demand forecasting |
+|:---:|:---:|:---:|
+
+<br>
 
 ## 🧠 Methodology
 
-**This project follows strict time-series best practices, deliberately
-different from a standard tabular ML pipeline:**
+This project follows **strict time-series best practices** — deliberately different from a standard tabular ML pipeline.
 
-1. **No random shuffling.** Train/test split is chronological — the model
-   trains on 2006–2010 data and is tested only on the final ~15% of days
-   (April–November 2010), which it never saw during training. Random
-   shuffling in time-series problems leaks future information into training
-   and produces misleadingly optimistic results.
+<table>
+<tr>
+<td>1️⃣</td>
+<td><b>No random shuffling.</b> Train/test split is chronological — the model trains on 2006–2010 data and is tested only on the final ~15% of days (April–November 2010), which it never saw during training. Random shuffling in time-series problems leaks future information into training and produces misleadingly optimistic results.</td>
+</tr>
+<tr>
+<td>2️⃣</td>
+<td><b>Always benchmark against a naive baseline.</b> Before trusting any model, we compare it against the simplest possible forecast: "tomorrow = today" (persistence baseline). A model that can't beat this isn't adding value.</td>
+</tr>
+<tr>
+<td>3️⃣</td>
+<td><b>Feature engineering respects causality.</b> All lag and rolling-window features are shifted by at least 1 day (<code>shift(1)</code>) before computing rolling statistics, so no feature at prediction time ever "sees" the value it's trying to predict.</td>
+</tr>
+</table>
 
-2. **Always benchmark against a naive baseline.** Before trusting any model,
-   we compare it against the simplest possible forecast: "tomorrow = today"
-   (persistence baseline). A model that can't beat this isn't adding value.
+### 🛠️ Features used
 
-3. **Feature engineering respects causality.** All lag and rolling-window
-   features are shifted by at least 1 day (`shift(1)`) before computing
-   rolling statistics, so no feature at prediction time ever "sees" the
-   value it's trying to predict.
+- 📉 **Lag values:** consumption 1, 2, 3, 7, and 14 days ago
+- 📊 **Rolling mean & std** over 3/7/14-day windows (computed on shifted data)
+- 📆 **Day of week** & weekend flag
+- 🔄 **Cyclical month encoding** (sin/cos) so December→January is treated as a small step, not a big jump
 
-### Features used
-- Lag values: consumption 1, 2, 3, 7, and 14 days ago
-- Rolling mean & std over 3/7/14-day windows (computed on shifted data)
-- Day of week, weekend flag
-- Cyclical month encoding (sin/cos) so December→January is treated as a
-  small step, not a big jump
+<br>
 
-### Models compared
+## 🏆 Models Compared
 
 | Model | Test MAE (Wh) | Improvement vs. baseline |
-|---|---|---|
+|:---|---:|---:|
 | Naive baseline (persistence) | 261.9 | — |
-| Linear Regression | 251.98 | +3.8% |
-| **Random Forest (selected)** | **238.43** | **+9.0%** |
+| Linear Regression | 251.98 | 🟢 +3.8% |
+| **🌲 Random Forest (selected)** | **238.43** | **🟢 +9.0%** |
 
-Test set R² = 0.46.
+**Test set R² = 0.46**
 
-**Why the improvement looks modest:** daily household energy use has
-significant irreducible noise — guests, weather, travel, appliance
-variability — that no calendar or lag feature can capture. A 9% improvement
-over a already-reasonable baseline (R²=0.20) on real human behavioral data
-is a legitimate, honest result, not a shortcoming of the pipeline.
+> 💡 **Why the improvement looks modest:** daily household energy use has significant
+> irreducible noise — guests, weather, travel, appliance variability — that no calendar
+> or lag feature can capture. A 9% improvement over an already-reasonable baseline on
+> real human behavioral data is a **legitimate, honest result**, not a shortcoming of the pipeline.
 
-## 📁 Project structure
+<br>
+
+## 📁 Project Structure
 
 ```
 energy-consumption-forecast/
-├── data/
+├── 📂 data/
 │   ├── raw_daily_power_consumption.csv       # real daily-aggregated data
 │   ├── raw_minute_level_sample.csv           # real minute-level sample
 │   └── features_daily.csv                    # generated by prepare_data.py
-├── src/
+├── 📂 src/
 │   ├── prepare_data.py     # cleaning + feature engineering
 │   ├── train_model.py      # chronological split, training, evaluation
 │   └── predict.py          # forecast the next day from latest data
-├── models/                 # trained model artifacts (generated)
-├── web/
-│   ├── demo.html           # interactive chart (actual vs predicted vs baseline)
-│   └── chart_data.json     # data backing the demo
+├── 📂 models/               # trained model artifacts (generated)
+├── 📂 web/
+│   ├── demo.html            # interactive chart (actual vs predicted vs baseline)
+│   └── chart_data.json      # data backing the demo
 ├── requirements.txt
 └── README.md
 ```
 
-## 🚀 Running it yourself
+<br>
+
+## 🚀 Running It Yourself
 
 ```bash
 pip install -r requirements.txt
-
-# 1. Clean data and engineer time-series features
-python src/prepare_data.py
-
-# 2. Train and evaluate the model (prints full comparison table)
-python src/train_model.py
-
-# 3. Forecast the next day from the latest available data
-python src/predict.py
 ```
 
-Then open `web/demo.html` directly in any browser — no server needed, all
-data and the charting library are bundled inline.
+<table>
+<tr><td>1️⃣</td><td>
 
-## 🔭 Possible extensions
+```bash
+python src/prepare_data.py   # clean data + engineer time-series features
+```
 
-- Multi-step forecasting (predict 7 days ahead, not just 1)
-- Add weather data as an external feature (temperature strongly drives
-  heating/cooling load)
-- Try gradient boosting (XGBoost/LightGBM) or a proper sequence model (LSTM)
-  for comparison
-- Sub-metering breakdown: forecast kitchen/laundry/water-heater load separately
+</td></tr>
+<tr><td>2️⃣</td><td>
+
+```bash
+python src/train_model.py    # train and evaluate — prints full comparison table
+```
+
+</td></tr>
+<tr><td>3️⃣</td><td>
+
+```bash
+python src/predict.py        # forecast the next day from the latest available data
+```
+
+</td></tr>
+</table>
+
+Then open **[`web/demo.html`](web/demo.html)** directly in any browser — no server needed,
+all data and the charting library are bundled inline. ✨
+
+<br>
+
+## 🔭 Possible Extensions
+
+- [ ] 📅 Multi-step forecasting (predict 7 days ahead, not just 1)
+- [ ] 🌦️ Add weather data as an external feature (temperature strongly drives heating/cooling load)
+- [ ] 🚀 Try gradient boosting (XGBoost/LightGBM) or a proper sequence model (LSTM) for comparison
+- [ ] 🔌 Sub-metering breakdown: forecast kitchen/laundry/water-heater load separately
+
+<br>
 
 ## 📄 License
 
-MIT License. Dataset used under UCI ML Repository's terms — for academic and
-research use.
+<sub>MIT License. Dataset used under UCI ML Repository's terms — for academic and research use.</sub>
+
+<br>
+
+<div align="center">
+
+**⭐ If this project was useful, consider giving it a star!**
+
+</div>
